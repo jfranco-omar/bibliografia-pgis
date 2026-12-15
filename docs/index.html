@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bibliografía PGIS y Mapeo Participativo</title>
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header>
+    <div class="marca">
+      <h1 data-i18n="titulo"></h1>
+      <p data-i18n="subtitulo"></p>
+    </div>
+    <div class="buscador">
+      <input id="busqueda" type="search" autocomplete="off" data-i18n-ph="buscar_ph">
+      <button id="boton-ayuda" class="boton-icono" title="?">?</button>
+      <button id="boton-idioma" class="boton-idioma" onclick="cambiarIdioma()">EN</button>
+    </div>
+    <div id="ayuda" class="ayuda oculto">
+      <p data-i18n="ayuda_texto"></p>
+      <p><code data-i18n="ayuda_ejemplos"></code></p>
+    </div>
+  </header>
+
+  <nav class="barra">
+    <div class="pestanas">
+      <button data-vista="lista" data-i18n="vista_lista"></button>
+      <button data-vista="grafo" data-i18n="vista_grafo"></button>
+      <button data-vista="mapa" data-i18n="vista_mapa"></button>
+    </div>
+    <div id="chips" class="chips"></div>
+    <div id="contador" class="contador"></div>
+  </nav>
+
+  <main>
+    <!-- Panel izquierdo: filtros (lista), controles (grafo) o leyenda (mapa) -->
+    <aside id="izquierda" class="panel"></aside>
+
+    <!-- Centro: una de las tres vistas -->
+    <section id="centro">
+      <div id="vista-lista" class="vista"></div>
+      <div id="vista-grafo" class="vista">
+        <div id="cy"></div>
+        <div id="tooltip" class="tooltip oculto"></div>
+        <div id="grafo-vacio" class="vacio"></div>
+      </div>
+      <div id="vista-mapa" class="vista"><div id="mapa"></div></div>
+    </section>
+
+    <!-- Derecha: ficha de la referencia elegida -->
+    <aside id="ficha" class="panel"></aside>
+  </main>
+
+  <footer><p data-i18n="pie"></p></footer>
+
+  <script src="vendor/cytoscape.min.js"></script>
+  <script src="vendor/leaflet.js"></script>
+  <script src="datos.js"></script>
+  <script src="paises.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script src="grafo.js"></script>
+  <script src="mapa.js"></script>
+  <script>iniciar();</script>
+</body>
+</html>
