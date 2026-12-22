@@ -1,6 +1,10 @@
 # Cada vez que se sube algo a la rama main (por ejemplo, un docx actualizado),
 # GitHub regenera docs/datos.js y publica la carpeta docs/ en GitHub Pages.
 # Requisito (una sola vez): Settings → Pages → Source: "GitHub Actions".
+#
+# "construir" y "publicar" van en trabajos separados, y "publicar" reintenta una vez, porque a veces
+# GitHub tarda en encontrar el paquete recién subido (error: No artifacts named "github-pages").
+# Ver https://github.com/actions/deploy-pages/issues/451
 name: Publicar página
 
 on:
@@ -18,21 +22,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  publicar:
+  construir:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Convertir el docx en datos para la página
         run: python3 construir_datos.py
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
-      - id: deploy
-        uses: actions/deploy-pages@v4
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.intento1.outputs.page_url || steps.intento2.outputs.page_url }}
+    steps:
+      - name: Publicar
+        id: intento1
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Esperar un minuto si falló
+        if: steps.intento1.outcome == 'failure'
+        run: sleep 60
+      - name: Publicar (segundo intento)
+        id: intento2
+        if: steps.intento1.outcome == 'failure'
+        uses: actions/deploy-pages@v5

@@ -157,6 +157,8 @@ function alternarCondicion(texto) {
 function condicion(campo, valor) {
   const nombre = { au: IDIOMA === "es" ? "autor" : "author", kw: "kw", geo: IDIOMA === "es" ? "pais" : "country",
                    an: IDIOMA === "es" ? "año" : "year", tipo: IDIOMA === "es" ? "tipo" : "type" }[campo];
+  // Las comillas delimitan el valor: si trae comillas dentro, se usa su fragmento más largo.
+  valor = String(valor).split('"').sort((a, b) => b.length - a.length)[0].trim();
   return /\s/.test(valor) || campo === "geo" || campo === "au" || campo === "kw"
     ? `${nombre}:"${valor}"` : `${nombre}:${valor}`;
 }
@@ -269,7 +271,7 @@ function mostrarFicha(id) {
       ${fila("campo_tipo", r.tipo ? enlaceQ("tipo", r.tipo, etiquetaTipo(r.tipo)) : "")}
       ${fila("campo_pub", esc(r.pub))}
       ${fila("campo_doi", r.doi ? `<a href="https://doi.org/${esc(r.doi)}" target="_blank" rel="noopener">${esc(r.doi)}</a>` : "")}
-      ${fila("campo_url", lista(r.url).map(u => `<a href="${esc(/^https?:/.test(u) ? u : "http://" + u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join("<br>"))}
+      ${fila("campo_url", lista(r.url).map(u => `<a href="${esc(/^(https?|mailto):/.test(u) ? u : "http://" + u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join("<br>"))}
       ${fila("campo_isbn", esc(r.isbn))}
       ${fila("campo_issn", esc(r.issn))}
       ${fila("campo_kw", r.kw.map(k => `<span class="etq">${enlaceQ("kw", k.replace(/^\(|\)$/g, ""), k)}</span>`).join(" "))}

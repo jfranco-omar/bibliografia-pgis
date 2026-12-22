@@ -137,6 +137,8 @@ def pais_canonico(nombre):
 def main():
     ruta = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else DOCX
     refs, errores = leer_referencias(ruta)
+    if not refs:                                 # mejor detenerse que publicar una página vacía
+        sys.exit(f"ERROR: no encontré ninguna referencia (@R0001, @R0002…) en {ruta.name}")
     sinonimos = {fold(k): fold(v) for k, v in json.loads(SINONIMOS.read_text(encoding="utf-8")).items()}
 
     # Validaciones
@@ -187,14 +189,14 @@ def main():
         l = []
         for g in geo:
             partes = [p.strip() for p in g.split(">")]
-            for k in {partes[0], " > ".join(partes)}:   # país y país > región
+            for k in dict.fromkeys([partes[0], " > ".join(partes)]):   # país y país > región, sin repetir
                 i = indice("l", k)
                 if i not in l:
                     l.append(i)
 
         e = {"id": r["id"], "au": autores, "ti": r.get("TI", ""), "kw": kw, "geo": geo,
              "c": [[i, w] for i, w in c.items()], "a": a, "l": l}
-        if r.get("AÑO"):
+        if re.fullmatch(r"\d{4}", r.get("AÑO", "")):   # si no es válido, ya quedó en los avisos
             e["an"] = int(r["AÑO"])
         opcionales = {"ROL": "rol", "ED": "ed", "AÑO_SUFIJO": "suf", "PUB": "pub", "TIPO": "tipo",
                       "URL": "url", "DOI": "doi", "ISBN": "isbn", "ISSN": "issn", "AB": "ab",
