@@ -27,6 +27,19 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+// Las comillas delimitan el valor en la búsqueda: si trae comillas dentro, se usa su fragmento más largo.
+function sinComillas(s) { return String(s).split('"').sort((a, b) => b.length - a.length)[0].trim(); }
+
+// Igual que clave_autor() en construir_datos.py: "Chambers, Robert" y "Chambers, R." -> "chambers r"
+function claveAutor(nombre) {
+  const coma = nombre.indexOf(",");
+  if (coma < 0) return fold(nombre);
+  return (fold(nombre.slice(0, coma)) + " " + fold(nombre.slice(coma + 1)).slice(0, 1)).trim();
+}
+
+const AUTORES = new Map();     // clave de autor o editor -> nombre que se muestra
+const CONCEPTOS = new Set();   // conceptos y palabras clave que existen
+
 function $(sel) { return document.querySelector(sel); }
 
 function etiquetaTipo(tipo) { return t("tipo_" + (tipo || "")); }
@@ -46,6 +59,7 @@ function etiquetaCorta(r) {
 }
 
 function prepararDatos() {
+  for (const a of BIB.autores) AUTORES.set(claveAutor(a), a);
   for (const r of REFS) {
     POR_ID[r.id] = r;
     const conceptos = r.c.map(([i]) => BIB.conceptos[i]);
@@ -53,6 +67,13 @@ function prepararDatos() {
     r._ti = fold(r.ti);
     r._au = fold([...r.au, ...(r.ed || []), ...autores].join(" | "));
     r._kw = fold([...r.kw, ...conceptos].join(" ; "));
+    r._autores = new Set([...r.au, ...(r.ed || [])].map(a => {
+      const k = claveAutor(a);
+      if (!AUTORES.has(k)) AUTORES.set(k, a);
+      return k;
+    }));
+    r._conceptos = new Set([...r.kw.map(k => k.replace(/^\(|\)$/g, "")), ...conceptos].map(k => fold(sinComillas(k))));
+    r._conceptos.forEach(k => CONCEPTOS.add(k));
     r._geo = r.geo.map(g => g.split(">").map(fold));
     r._paises = [...new Set(r.geo.map(g => g.split(">")[0].trim()))];
     r._todo = fold([r.id, r.ti, r.au.join(" "), (r.ed || []).join(" "), r.kw.join(" "), conceptos.join(" "),
@@ -103,9 +124,13 @@ function coincideAnio(an, valor) {
 function cumple(r, tk) {
   const v = fold(tk.valor);
   switch (tk.campo) {
-    case "au": return r._au.includes(v);
+    // Con comillas (así escriben los filtros): autor o concepto exacto, si existe; si no, se busca la frase.
+    case "au": {
+      const k = claveAutor(tk.valor);
+      return tk.exacto && AUTORES.has(k) ? r._autores.has(k) : r._au.includes(v);
+    }
     case "ti": return r._ti.includes(v);
-    case "kw": return r._kw.includes(v);
+    case "kw": return tk.exacto && CONCEPTOS.has(v) ? r._conceptos.has(v) : r._kw.includes(v);
     case "id": return fold(r.id) === v;
     case "an": return coincideAnio(r.an, tk.valor);
     case "tipo":
@@ -157,8 +182,7 @@ function alternarCondicion(texto) {
 function condicion(campo, valor) {
   const nombre = { au: IDIOMA === "es" ? "autor" : "author", kw: "kw", geo: IDIOMA === "es" ? "pais" : "country",
                    an: IDIOMA === "es" ? "año" : "year", tipo: IDIOMA === "es" ? "tipo" : "type" }[campo];
-  // Las comillas delimitan el valor: si trae comillas dentro, se usa su fragmento más largo.
-  valor = String(valor).split('"').sort((a, b) => b.length - a.length)[0].trim();
+  valor = sinComillas(valor);
   return /\s/.test(valor) || campo === "geo" || campo === "au" || campo === "kw"
     ? `${nombre}:"${valor}"` : `${nombre}:${valor}`;
 }
@@ -206,7 +230,8 @@ function dibujarFiltros() {
     bloqueFiltro("tipo", t("f_tipo"), contar(resultados.map(r => r.tipo).filter(Boolean)), v => condicion("tipo", v), etiquetaTipo) +
     bloqueFiltro("pais", t("f_pais"), contar(resultados.flatMap(r => r._paises)), v => condicion("geo", v)) +
     bloqueFiltro("concepto", t("f_concepto"), contar(resultados.flatMap(r => r.c.map(([i]) => BIB.conceptos[i]))), v => condicion("kw", v)) +
-    bloqueFiltro("autor", t("f_autor"), contar(resultados.flatMap(r => r.a.map(i => BIB.autores[i]))).filter(([, n]) => n > 1), v => condicion("au", v));
+    bloqueFiltro("autor", t("f_autor"), contar(resultados.flatMap(r => [...r._autores])).filter(([, n]) => n > 1),
+      k => condicion("au", AUTORES.get(k)), k => AUTORES.get(k));
   const izq = $("#izquierda");
   izq.innerHTML = html;
   izq.querySelectorAll("li[data-cond]").forEach(li => li.onclick = () => alternarCondicion(li.dataset.cond));
